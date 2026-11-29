@@ -2,11 +2,19 @@
 
 namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
+use App\Models\Concerns\MemilikiLampiran;
 class Tugas extends Model
 {
     protected $table = 'tugas';
     protected $guarded = ['id'];
-    protected $casts = ['deadline' => 'datetime', 'pengingat_terkirim' => 'boolean'];
+
+    use MemilikiLampiran;
+
+    protected $casts = [
+        'deadline' => 'datetime',
+        'pengingat_terkirim' => 'boolean',
+        'lampiran' => 'array',
+    ];
 
     public function kelas()
     {

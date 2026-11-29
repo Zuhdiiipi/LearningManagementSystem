@@ -7,10 +7,11 @@ use App\Models\Kelas;
 use App\Models\LogAktivitas;
 use App\Models\Pengumpulan;
 use App\Models\Tugas;
+use App\Support\Lampiran;
 use App\Support\Notifikasi;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 use App\Support\PratinjauLampiran;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class TugasController extends Controller
 {
@@ -18,17 +19,24 @@ class TugasController extends Controller
     {
         $this->pastikanPengampu($kelas);
 
-        return view('dosen.tugas.form', ['kelas' => $kelas, 'tugas' => new Tugas(['jenis' => request('jenis', 'tugas')]), 'menuAktif' => 'tugas']);
+        return view('dosen.tugas.form', [
+            'kelas' => $kelas,
+            'tugas' => new Tugas(['jenis' => request('jenis', 'tugas')]),
+            'menuAktif' => 'tugas',
+        ]);
     }
 
     public function edit(Tugas $tugas)
     {
         $this->pastikanPengampu($tugas->kelas);
 
-        return view('dosen.tugas.form', ['kelas' => $tugas->kelas, 'tugas' => $tugas, 'menuAktif' => 'tugas']);
+        return view('dosen.tugas.form', [
+            'kelas' => $tugas->kelas,
+            'tugas' => $tugas,
+            'menuAktif' => 'tugas',
+        ]);
     }
 
-    // Halaman "Tugas Selesai": file yang dikumpulkan mahasiswa + kotak nilai
     public function terkumpul(Tugas $tugas)
     {
         $kelas = $tugas->kelas;
@@ -38,24 +46,31 @@ class TugasController extends Controller
             'tugas' => $tugas,
             'kelas' => $kelas,
             'menuAktif' => 'tugas',
-            'pengumpulan' => $tugas->pengumpulan()->with('mahasiswa')->get()->sortBy('mahasiswa.name'),
-            'belum' => $kelas->mahasiswa()->whereNotIn('users.id', $tugas->pengumpulan()->pluck('mahasiswa_id'))->orderBy('name')->get(),
+            'pengumpulan' => $tugas->pengumpulan()
+                ->with('mahasiswa')
+                ->get()
+                ->sortBy('mahasiswa.name'),
+            'belum' => $kelas->mahasiswa()
+                ->whereNotIn('users.id', $tugas->pengumpulan()->pluck('mahasiswa_id'))
+                ->orderBy('name')
+                ->get(),
         ]);
     }
 
-    // Menerbitkan tugas atau modul praktikum lengkap dengan deadline
     public function store(Request $request, Kelas $kelas)
     {
         $this->pastikanPengampu($kelas);
-        $data = $this->validasi($request, $kelas);
 
-        if ($request->hasFile('file')) {
-            $data['file_path'] = $request->file('file')->store('tugas');
-            $data['file_name'] = $request->file('file')->getClientOriginalName();
-        }
-        unset($data['file']);
+        $data = $this->validasi($request);
+        $files = Lampiran::dariInput($data);
+        unset($data['files'], $data['file'], $data['jumlah_file']);
 
-        $tugas = $kelas->tugas()->create($data);
+        $tugas = Lampiran::simpan(
+            $files,
+            'tugas',
+            fn(array $atribut) => $kelas->tugas()->create($data + $atribut)
+        );
+
         LogAktivitas::catat('Menerbitkan ' . $tugas->jenis . ' ' . $tugas->judul);
 
         Notifikasi::kirim(
@@ -66,11 +81,11 @@ class TugasController extends Controller
             route('mahasiswa.tugas.show', $tugas)
         );
 
-        return redirect()->route('dosen.kelas.show', [$kelas, 'tab' => 'tugas'])
+        return redirect()
+            ->route('dosen.kelas.show', [$kelas, 'tab' => 'tugas'])
             ->with('sukses', ucfirst($tugas->jenis) . ' diterbitkan dan mahasiswa diberi notifikasi email.');
     }
 
-    // Detail tugas: daftar pengumpulan mahasiswa + form penilaian
     public function show(Request $request, Tugas $tugas)
     {
         $kelas = $tugas->kelas;
@@ -78,7 +93,7 @@ class TugasController extends Controller
 
         return response()->view('dosen.tugas.show', [
             'tugas' => $tugas->loadCount('pengumpulan'),
-            'kelas' => $kelas,  
+            'kelas' => $kelas,
             'menuAktif' => 'tugas',
             'jumlahMahasiswa' => $kelas->mahasiswa()->count(),
             'pratinjau' => PratinjauLampiran::untukTugas($request, $tugas),
@@ -88,44 +103,79 @@ class TugasController extends Controller
     public function update(Request $request, Tugas $tugas)
     {
         $this->pastikanPengampu($tugas->kelas);
-        $data = $this->validasi($request, $tugas->kelas);
 
-        if ($request->hasFile('file')) {
-            if ($tugas->file_path) {
-                Storage::delete($tugas->file_path);
-            }
-            $data['file_path'] = $request->file('file')->store('tugas');
-            $data['file_name'] = $request->file('file')->getClientOriginalName();
-        }
-        unset($data['file']);
-        // Jika deadline diundur, pengingat boleh dikirim lagi
+        $data = $this->validasi($request);
+        $files = Lampiran::dariInput($data);
+        unset($data['files'], $data['file'], $data['jumlah_file']);
+
         $data['pengingat_terkirim'] = false;
-        $tugas->update($data);
 
-        return redirect()->route('dosen.tugas.show', $tugas)->with('sukses', ucfirst($tugas->jenis) . ' diperbarui.');
+        Lampiran::simpan($files, 'tugas', function (array $atribut) use ($tugas, $data) {
+            DB::transaction(function () use ($tugas, $data, $atribut) {
+                $terkunci = Tugas::query()->lockForUpdate()->findOrFail($tugas->id);
+
+                if ($atribut['lampiran']) {
+                    $lampiran = [
+                        ...$terkunci->daftarLampiran(),
+                        ...$atribut['lampiran'],
+                    ];
+
+                    $data += [
+                        'lampiran' => $lampiran,
+                        'file_path' => $lampiran[0]['path'],
+                        'file_name' => $lampiran[0]['nama'],
+                    ];
+                }
+
+                $terkunci->update($data);
+            });
+        });
+
+        return redirect()
+            ->route('dosen.tugas.show', $tugas)
+            ->with('sukses', ucfirst($data['jenis']) . ' diperbarui.');
     }
 
     public function destroy(Tugas $tugas)
     {
         $kelas = $tugas->kelas;
         $this->pastikanPengampu($kelas);
-        $tugas->delete();
 
-        return redirect()->route('dosen.kelas.show', [$kelas, 'tab' => 'tugas'])->with('sukses', 'Tugas dihapus.');
+        $lampiran = DB::transaction(function () use ($tugas) {
+            $terkunci = Tugas::query()->lockForUpdate()->findOrFail($tugas->id);
+            $lampiran = $terkunci->daftarLampiran();
+            $terkunci->delete();
+
+            return $lampiran;
+        });
+
+        Lampiran::hapus($lampiran);
+
+        return redirect()
+            ->route('dosen.kelas.show', [$kelas, 'tab' => 'tugas'])
+            ->with('sukses', 'Tugas dihapus.');
     }
 
-    // Memberi nilai dan umpan balik pada satu pengumpulan
     public function nilai(Request $request, Pengumpulan $pengumpulan)
     {
         $tugas = $pengumpulan->tugas;
         $this->pastikanPengampu($tugas->kelas);
 
-        $pengumpulan->timestamps = false; // supaya waktu pengumpulan tidak berubah
-        $pengumpulan->update($request->validate([
+        $data = $request->validate([
             'nilai' => 'required|integer|min:0|max:100',
             'feedback' => 'nullable|max:1000',
-        ], ['nilai.max' => 'Nilai maksimal 100.', 'nilai.integer' => 'Nilai harus angka bulat.']));
-        LogAktivitas::catat('Menilai tugas ' . $tugas->judul . ' milik ' . $pengumpulan->mahasiswa->name);
+        ], [
+            'nilai.max' => 'Nilai maksimal 100.',
+            'nilai.integer' => 'Nilai harus angka bulat.',
+        ]);
+
+        // Pertahankan waktu pengumpulan saat dosen menyimpan nilai.
+        $pengumpulan->timestamps = false;
+        $pengumpulan->update($data);
+
+        LogAktivitas::catat(
+            'Menilai tugas ' . $tugas->judul . ' milik ' . $pengumpulan->mahasiswa->name
+        );
 
         Notifikasi::kirim(
             $pengumpulan->mahasiswa,
@@ -137,7 +187,7 @@ class TugasController extends Controller
         return back()->with('sukses', 'Nilai ' . $pengumpulan->mahasiswa->name . ' disimpan.');
     }
 
-    private function validasi(Request $request, Kelas $kelas): array
+    private function validasi(Request $request): array
     {
         return $request->validate([
             'jenis' => 'required|in:tugas,praktikum',
@@ -145,10 +195,14 @@ class TugasController extends Controller
             'instruksi' => 'required|max:5000',
             'deadline' => 'required|date',
             'file' => 'nullable|file|max:20480',
+            'files' => 'nullable|array',
+            'files.*' => 'required|file|max:20480',
+            'jumlah_file' => 'nullable|integer|min:0',
         ], [
             'jenis.required' => 'Pilih Tugas atau Praktikum.',
-            'instruksi.required' => 'Deskripsi wajib diisi.',
+            'instruksi.required' => 'Instruksi wajib diisi.',
             'file.max' => 'Ukuran file maksimal 20 MB.',
+            'files.*.max' => 'Ukuran setiap file maksimal 20 MB.',
         ]);
     }
 }

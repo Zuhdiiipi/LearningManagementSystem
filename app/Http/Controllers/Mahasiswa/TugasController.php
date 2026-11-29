@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use App\Support\PratinjauLampiran;
+use Closure;
 
 class TugasController extends Controller
 {
@@ -31,20 +32,38 @@ class TugasController extends Controller
     {
         $this->pastikanAnggota($tugas->kelas);
 
-        $aturanFile = 'file|max:20480|mimes:pdf,doc,docx,ppt,pptx,xls,xlsx,zip,rar,txt,png,jpg,jpeg';
+        $aturanFile = [
+            'bail',
+            'file',
+            'max:512000',
+            'mimes:pdf,doc,docx,ppt,pptx,xls,xlsx,zip,rar,txt,png,jpg,jpeg,mp4,webm',
+            function (string $atribut, $file, Closure $gagal): void {
+                if (
+                    $file->getSize() > 20 * 1024 * 1024
+                    && ! in_array($file->getMimeType(), ['video/mp4', 'video/webm'], true)
+                ) {
+                    $gagal('Ukuran setiap file selain video maksimal 20 MB.');
+                }
+            },
+        ];
+
+        $pesanBatas = 'Video MP4 atau WebM maksimal 500 MB per file.';
 
         $data = $request->validate([
-            'files' => 'required_without:file|nullable|array',
-            'files.*' => 'required|' . $aturanFile,
-            'file' => 'nullable|' . $aturanFile,
+            'files' => 'required_without_all:file,url|nullable|array',
+            'files.*' => ['required', ...$aturanFile],
+            'file' => ['nullable', ...$aturanFile],
+            'url' => 'nullable|string|url:http,https|max:2048',
             'jumlah_file' => 'nullable|integer|min:0',
             'catatan' => 'nullable|max:1000',
         ], [
-            'files.required_without' => 'Pilih minimal satu file jawaban.',
-            'files.*.max' => 'Ukuran setiap file maksimal 20 MB.',
+            'files.required_without_all' => 'Pilih minimal satu file atau isi tautan jawaban.',
+            'files.*.max' => $pesanBatas,
             'files.*.mimes' => 'Ada format file yang tidak didukung.',
-            'file.max' => 'Ukuran file maksimal 20 MB.',
+            'file.max' => $pesanBatas,
             'file.mimes' => 'Format file tidak didukung.',
+            'url.url' => 'Tautan jawaban harus menggunakan http:// atau https://.',
+            'url.max' => 'Tautan jawaban maksimal 2048 karakter.',
         ]);
 
         $files = Lampiran::dariInput($data);
@@ -54,10 +73,10 @@ class TugasController extends Controller
             'pengumpulan',
             function (array $atribut) use ($tugas, $data) {
                 return DB::transaction(function () use ($tugas, $data, $atribut) {
-                    // Kunci tugas agar pengiriman bersamaan tidak membuat dua baris.
-                    $tugasTerkunci = Tugas::query()->lockForUpdate()->findOrFail($tugas->id);
+                    // Cegah dua pengiriman bersamaan membuat dua baris pengumpulan.
+                    $terkunci = Tugas::query()->lockForUpdate()->findOrFail($tugas->id);
 
-                    $kumpul = $tugasTerkunci->pengumpulan()
+                    $kumpul = $terkunci->pengumpulan()
                         ->where('mahasiswa_id', auth()->id())
                         ->lockForUpdate()
                         ->first();
@@ -68,37 +87,37 @@ class TugasController extends Controller
                         ]);
                     }
 
-                    $lampiranLama = $kumpul?->daftarLampiran() ?? [];
+                    $lama = $kumpul?->daftarLampiran() ?? [];
 
-                    $kumpul ??= $tugasTerkunci->pengumpulan()->make([
+                    $kumpul ??= $terkunci->pengumpulan()->make([
                         'mahasiswa_id' => auth()->id(),
                     ]);
 
                     $kumpul->fill($atribut + [
+                        'url' => $data['url'] ?? null,
                         'catatan' => $data['catatan'] ?? null,
                         'waktu_kumpul' => now(),
                     ])->save();
 
-                    return [$kumpul, $lampiranLama];
+                    return [$kumpul, $lama];
                 });
             }
         );
 
         Lampiran::hapus($lampiranLama);
-
         $kumpul->setRelation('tugas', $tugas);
 
         if ($kumpul->terlambat()) {
-            $terlambat = $kumpul->lamaTerlambat();
+            $lamaTerlambat = $kumpul->lamaTerlambat();
 
             LogAktivitas::catat(
                 'Mengumpulkan ' . $tugas->jenis . ' ' . $tugas->judul
-                    . ' (terlambat ' . $terlambat . ')'
+                    . ' (terlambat ' . $lamaTerlambat . ')'
             );
 
             return back()->with(
                 'sukses',
-                'Jawaban berhasil dikumpulkan, tetapi TERLAMBAT ' . $terlambat . ' dari batas waktu.'
+                'Jawaban berhasil dikumpulkan, tetapi TERLAMBAT ' . $lamaTerlambat . ' dari batas waktu.'
             );
         }
 

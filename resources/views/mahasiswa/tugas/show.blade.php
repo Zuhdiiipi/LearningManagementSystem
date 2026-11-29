@@ -22,9 +22,6 @@
     $fokus = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2b62a8]';
     $tombol = 'inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg
                px-4 py-2 font-sans text-sm font-semibold';
-    $tautanFile = 'flex min-w-0 items-center gap-2 rounded-lg border border-solid border-[#acd6fb]
-                   bg-[#f4f7fb] px-3 py-2.5 text-sm font-semibold text-[#173d6e]
-                   no-underline hover:bg-[#dfeffe]';
   @endphp
 
   <div class="mx-auto max-w-5xl space-y-4 text-[#173d6e]">
@@ -37,11 +34,9 @@
 
       <div class="min-w-0 [overflow-wrap:anywhere]">
         <p class="m-0 text-sm font-semibold text-[#2b62a8]">{{ $jenis }}</p>
-
         <h1 class="mt-1 mb-0 text-xl leading-tight font-extrabold tracking-tight sm:text-2xl">
           {{ $tugas->judul }}
         </h1>
-
         <p class="mt-1.5 mb-0 text-sm text-slate-700">
           Diposting {{ $formatWaktu($tugas->created_at) }}
         </p>
@@ -86,18 +81,7 @@
 
         @if ($kumpul)
           <div class="mt-4 space-y-2">
-            <ul class="grid gap-2">
-              @foreach ($kumpul->daftarLampiran() as $indeks => $file)
-                <li>
-                  <a href="{{ route('file.pengumpulan', [$kumpul, 'lampiran' => $indeks]) }}"
-                     class="{{ $tautanFile }} {{ $fokus }}">
-                    <i class="fa-solid fa-download shrink-0" aria-hidden="true"></i>
-                    <span class="sr-only">Unduh jawaban</span>
-                    <span class="min-w-0 [overflow-wrap:anywhere]">{{ $file['nama'] }}</span>
-                  </a>
-                </li>
-              @endforeach
-            </ul>
+            @include('partials.jawaban-pengumpulan', ['jawaban' => $kumpul])
 
             <p class="text-sm text-slate-600">
               Dikirim {{ $formatWaktu($kumpul->waktuKumpul()) }}
@@ -123,9 +107,11 @@
               @endif
             </div>
           @else
-            <form method="POST" action="{{ route('mahasiswa.tugas.batal', $tugas) }}" class="mt-4"
+            <form method="POST"
+                  action="{{ route('mahasiswa.tugas.batal', $tugas) }}"
+                  class="mt-4"
                   data-konfirmasi-judul="Batal Kirim"
-                  data-konfirmasi="Semua file dalam pengiriman ini akan dihapus. Kamu bisa mengirim ulang jawaban.">
+                  data-konfirmasi="Jawaban ini akan ditarik. Kamu bisa mengirim ulang jawaban.">
               @csrf
               @method('DELETE')
 
@@ -138,14 +124,16 @@
           @endif
         @else
           @if ($lewatTenggat)
-            <p class="mt-3 mb-0 rounded-lg border border-solid border-amber-200 bg-amber-50
-                      p-3 text-sm text-amber-900">
+            <p class="mt-3 mb-0 rounded-lg border border-solid border-amber-200
+                      bg-amber-50 p-3 text-sm text-amber-900">
               Kamu masih bisa mengirim jawaban. Pengumpulan akan ditandai <strong>Terlambat</strong>.
             </p>
           @endif
 
-          <form method="POST" action="{{ route('mahasiswa.tugas.kumpul', $tugas) }}"
-                enctype="multipart/form-data" class="mt-4">
+          <form method="POST"
+                action="{{ route('mahasiswa.tugas.kumpul', $tugas) }}"
+                enctype="multipart/form-data"
+                class="mt-4">
             @csrf
 
             <label for="file-jawaban" class="mb-2 block text-sm font-semibold">
@@ -155,8 +143,8 @@
             <input type="hidden" name="jumlah_file">
 
             <div id="pilihan-file-jawaban" class="space-y-2">
-              <input id="file-jawaban" type="file" name="files[]" multiple required
-                     accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.zip,.rar,.txt,.png,.jpg,.jpeg"
+              <input id="file-jawaban" type="file" name="files[]" multiple
+                     accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.zip,.rar,.txt,.png,.jpg,.jpeg,.mp4,.webm"
                      aria-describedby="format-jawaban{{ $errorFile ? ' error-jawaban' : '' }}"
                      @if ($errorFile) aria-invalid="true" @endif
                      class="{{ $fokus }} box-border min-w-0 w-full rounded-lg border border-solid
@@ -181,9 +169,29 @@
             @endif
 
             <p id="format-jawaban" class="mt-2 mb-0 text-xs leading-relaxed text-slate-600">
-              Pilih satu atau beberapa file. Maksimal 20 MB per file.
-              Format yang diterima mencakup PDF, Word, PowerPoint, Excel, ZIP, RAR, TXT, PNG, dan JPG.
+              Maksimal 500 MB per video MP4 atau WebM dan 20 MB per file lainnya.
             </p>
+
+            <div class="mt-4">
+              <label for="url-jawaban" class="mb-2 block text-sm font-semibold">
+                Tautan jawaban
+              </label>
+
+              <input id="url-jawaban" type="url" name="url" value="{{ old('url') }}"
+                     maxlength="2048" placeholder="https://..."
+                     aria-describedby="petunjuk-jawaban{{ $errors->has('url') ? ' error-url-jawaban' : '' }}"
+                     @error('url') aria-invalid="true" @enderror
+                     class="{{ $fokus }} box-border w-full rounded-lg border border-solid border-slate-300
+                            bg-white px-3 py-2 text-sm text-slate-900 aria-invalid:border-red-400">
+
+              <p id="petunjuk-jawaban" class="mt-1.5 mb-0 text-xs text-slate-600">
+                Kirim file, tautan yang bisa dibuka dosen, atau keduanya.
+              </p>
+
+              @error('url')
+                <p id="error-url-jawaban" class="mt-1 mb-0 text-sm text-red-700">{{ $message }}</p>
+              @enderror
+            </div>
 
             <button type="submit"
                     class="{{ $tombol }} {{ $fokus }} mt-3 w-full border-0 bg-[#173d6e]
@@ -212,7 +220,6 @@
             .reduce((total, input) => total + input.files.length, 0);
 
           awal.form.elements.jumlah_file.value = jumlah;
-          awal.required = jumlah === 0;
           status.textContent = jumlah ? `${jumlah} file dipilih` : '';
         };
 
@@ -225,7 +232,6 @@
           input.removeAttribute('id');
           input.removeAttribute('aria-invalid');
           input.setAttribute('aria-label', 'File jawaban tambahan');
-          input.required = false;
 
           const hapus = document.createElement('button');
           hapus.type = 'button';

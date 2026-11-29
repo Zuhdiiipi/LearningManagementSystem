@@ -43,18 +43,31 @@ class PratinjauLampiran
             return null;
         }
 
-        abort_unless($tugas->file_path && Storage::exists($tugas->file_path), 404);
+        $file = self::pilih($tugas->daftarLampiran(), $request->query('lampiran', 0));
+        $xlsx = self::excel($file['nama']);
 
-        $nama = $tugas->file_name ?: basename($tugas->file_path);
-        $xlsx = self::excel($nama);
-
-        abort_unless($xlsx || self::mime($nama) !== null, 404);
+        abort_unless($xlsx || self::mime($file['nama']) !== null, 404);
 
         return [
+            'indeks' => $file['indeks'],
             'xlsx' => $xlsx,
             'excel' => $xlsx
-                ? PratinjauExcel::dariPermintaan($request, $tugas->file_path)
+                ? PratinjauExcel::dariPermintaan($request, $file['path'])
                 : null,
         ];
+    }
+    
+    public static function pilih(array $lampiran, mixed $pilihan): array
+    {
+        $indeks = filter_var($pilihan, FILTER_VALIDATE_INT, [
+            'options' => ['min_range' => 0],
+        ]);
+
+        abort_if($indeks === false || ! isset($lampiran[$indeks]), 404);
+
+        $file = $lampiran[$indeks];
+        abort_unless(Storage::exists($file['path']), 404);
+
+        return ['indeks' => $indeks] + $file;
     }
 }
