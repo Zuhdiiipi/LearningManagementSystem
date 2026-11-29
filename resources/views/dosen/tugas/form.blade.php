@@ -141,11 +141,10 @@
             </div>
 
             <div class="flex flex-col gap-1 border-t border-solid border-slate-200 bg-lms-surface px-4 py-3 sm:px-6">
-                <button type="submit"
-                    class="{{ $tombol }} w-full cursor-pointer border-0 bg-lms-navy text-white hover:bg-lms-blue">
+                <button type="submit" class="{{ $tombol }} w-full cursor-pointer border-0 hover:brightness-110"
+                    style="background-color: var(--color-lms-navy, #173d6e); color: #fff;">
                     {{ $ubah ? 'Simpan Perubahan' : 'Simpan dan Terbitkan' }}
                 </button>
-
                 <a href="{{ $kembali }}" class="{{ $tombol }} self-center text-lms-navy hover:bg-lms-wash">
                     Batal
                 </a>
