@@ -235,45 +235,45 @@
           'Kuis' => $kuis->values(),
         ];
         $jumlahKolom = 4 + collect($kelompok)->sum(fn ($daftar) => max($daftar->count(), 1));
-        $bobot = RekapNilai::bobot($kelas);
       @endphp
 
-      <section class="{{ $panel }}" aria-labelledby="judul-bobot">
-        <h2 id="judul-bobot" class="{{ $judulBagian }}">Bobot Penilaian</h2>
-        <form method="POST" action="{{ route('dosen.kelas.bobot.update', $kelas) }}" class="px-4 py-4">
-          @csrf
-          @method('PATCH')
+      @if (Route::has('dosen.kelas.bobot.update') && method_exists(RekapNilai::class, 'bobot'))
+        @php $bobot = RekapNilai::bobot($kelas); @endphp
+        <section class="{{ $panel }}" aria-labelledby="judul-bobot">
+          <h2 id="judul-bobot" class="{{ $judulBagian }}">Bobot Penilaian</h2>
+          <form method="POST" action="{{ route('dosen.kelas.bobot.update', $kelas) }}" class="px-4 py-4">
+            @csrf
+            @method('PATCH')
 
-          <p id="petunjuk-bobot" class="mb-3 text-sm text-slate-600">
-            Isi persentase tiap komponen hingga totalnya 100%. Gunakan 0% untuk komponen yang tidak dihitung.
-          </p>
+            <p id="petunjuk-bobot" class="mb-3 text-sm text-slate-600">
+              Isi persentase tiap komponen hingga totalnya 100%. Gunakan 0% untuk komponen yang tidak dihitung.
+            </p>
+            @error('bobot')
+              <p class="mb-3 text-sm font-semibold text-red-700">{{ $message }}</p>
+            @enderror
 
-          @error('bobot')
-            <p class="mb-3 text-sm font-semibold text-red-700">{{ $message }}</p>
-          @enderror
-
-          <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            @foreach (['tugas' => 'Tugas', 'praktikum' => 'Praktikum', 'kuis' => 'Kuis', 'kehadiran' => 'Kehadiran'] as $komponen => $label)
-              @php $isian = old('bobot.' . $komponen, $bobot[$komponen]); @endphp
-              <div class="min-w-0">
-                <label for="bobot-{{ $komponen }}" class="mb-1 block text-sm font-semibold text-[#173d6e]">
-                  {{ $label }} (%)
-                </label>
-                <input type="number" id="bobot-{{ $komponen }}" name="bobot[{{ $komponen }}]"
-                       value="{{ is_scalar($isian) ? $isian : '' }}" min="0" max="100" step="1" required
-                       aria-describedby="petunjuk-bobot{{ $errors->has('bobot.' . $komponen) ? ' galat-bobot-' . $komponen : '' }}"
-                       @error('bobot.' . $komponen) aria-invalid="true" @enderror
-                       class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 aria-invalid:border-red-500 {{ $fokus }}">
-                @error('bobot.' . $komponen)
-                  <p id="galat-bobot-{{ $komponen }}" class="mt-1 text-sm text-red-700">{{ $message }}</p>
-                @enderror
-              </div>
-            @endforeach
-          </div>
-
-          <button type="submit" class="{{ $utama }} mt-4">Simpan Bobot</button>
-        </form>
-      </section>
+            <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              @foreach (['tugas' => 'Tugas', 'praktikum' => 'Praktikum', 'kuis' => 'Kuis', 'kehadiran' => 'Kehadiran'] as $komponen => $label)
+                @php $isian = old('bobot.' . $komponen, $bobot[$komponen]); @endphp
+                <div class="min-w-0">
+                  <label for="bobot-{{ $komponen }}" class="mb-1 block text-sm font-semibold text-[#173d6e]">
+                    {{ $label }} (%)
+                  </label>
+                  <input type="number" id="bobot-{{ $komponen }}" name="bobot[{{ $komponen }}]"
+                         value="{{ is_scalar($isian) ? $isian : '' }}" min="0" max="100" step="1" required
+                         aria-describedby="petunjuk-bobot{{ $errors->has('bobot.' . $komponen) ? ' galat-bobot-' . $komponen : '' }}"
+                         @error('bobot.' . $komponen) aria-invalid="true" @enderror
+                         class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 aria-invalid:border-red-500 {{ $fokus }}">
+                  @error('bobot.' . $komponen)
+                    <p id="galat-bobot-{{ $komponen }}" class="mt-1 text-sm text-red-700">{{ $message }}</p>
+                  @enderror
+                </div>
+              @endforeach
+            </div>
+            <button type="submit" class="{{ $utama }} mt-4">Simpan Bobot</button>
+          </form>
+        </section>
+      @endif
 
       <section class="{{ $panel }}">
         <h2 id="judul-nilai" class="{{ $judulBagian }}">Rekap Nilai</h2>
@@ -290,7 +290,7 @@
                 @foreach ($kelompok as $label => $daftar)
                   <th scope="colgroup" colspan="{{ max($daftar->count(), 1) }}">{{ $label }}</th>
                 @endforeach
-                <th scope="col" rowspan="2">Hadir</th>
+                <th scope="col" rowspan="2">Nilai Kehadiran</th>
                 <th scope="col" rowspan="2">Akhir</th>
                 <th scope="col" rowspan="2">Huruf</th>
               </tr>
@@ -336,54 +336,7 @@
       </section>
 
     @elseif ($tab === 'progres')
-      <section class="{{ $panel }}">
-        <h2 id="judul-progres" class="{{ $judulBagian }}">Progres Mahasiswa</h2>
-        <div class="overflow-x-auto {{ $fokus }}" tabindex="0" role="region" aria-labelledby="judul-progres">
-          <table class="{{ $tabel }} text-left">
-            <thead class="bg-[#dfeffe] text-[#173d6e]">
-              <tr>
-                @foreach (['Nama', 'Tugas & Praktikum', 'Kuis', 'Kehadiran', 'Nilai Sementara'] as $label)
-                  <th scope="col">{{ $label }}</th>
-                @endforeach
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-slate-100">
-              @forelse ($rekap as $r)
-                @php $kurang = $r['total_tugas'] - $r['dikumpulkan']; @endphp
-                <tr class="hover:bg-slate-50">
-                  <th scope="row" class="font-semibold">{{ $r['mahasiswa']->name }}</th>
-                  <td>
-                    {{ $r['dikumpulkan'] }}/{{ $r['total_tugas'] }}
-                    @if ($kurang > 0)<span class="text-red-700">({{ $kurang }} belum)</span>@endif
-                  </td>
-                  <td>{{ $r['kuis_dikerjakan'] }}/{{ $r['total_kuis'] }}</td>
-                  <td>{{ $r['hadir'] }}/{{ $r['total_sesi'] }} ({{ $angka($r['kehadiran']) }}%)</td>
-                  <td class="font-bold text-[#173d6e]">{{ $angka($r['akhir']) }} ({{ $r['huruf'] }})</td>
-                </tr>
-              @empty
-                <tr><td colspan="5" class="text-slate-600">Belum ada mahasiswa di kelas ini.</td></tr>
-              @endforelse
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <section class="{{ $panel }}">
-        <h2 class="{{ $judulBagian }}">Aktivitas Terbaru</h2>
-        <ul class="divide-y divide-slate-100">
-          @forelse ($aktivitas as $a)
-            <li class="flex items-start gap-3 px-4 py-3">
-              <span class="{{ $ikon }}"><i class="fa-solid {{ $a['ikon'] }}" aria-hidden="true"></i></span>
-              <div class="min-w-0 [overflow-wrap:anywhere]">
-                <p class="text-sm"><strong class="font-semibold text-[#173d6e]">{{ $a['nama'] }}</strong> {{ $a['teks'] }}</p>
-                <p class="{{ $meta }}">{{ Waktu::singkat($a['waktu']) }}</p>
-              </div>
-            </li>
-          @empty
-            <li class="{{ $kosong }}">Belum ada aktivitas mahasiswa.</li>
-          @endforelse
-        </ul>
-      </section>
+      @include('dosen.kelas._progres')
 
     @elseif ($tab === 'anggota')
       <section class="{{ $panel }}">

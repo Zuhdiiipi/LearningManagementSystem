@@ -3,18 +3,24 @@
 namespace App\Http\Controllers\Mahasiswa;
 
 use App\Http\Controllers\Controller;
+use Illuminate\Http\Request;
 
-// Daftar notifikasi mahasiswa (ikon lonceng): materi baru, tugas baru, quiz, nilai, pengingat deadline
 class NotifikasiController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
+        $pengguna = $request->user();
+        $hanyaBelum = $request->query('status') === 'belum-dibaca';
+        $daftar = $hanyaBelum ? $pengguna->unreadNotifications() : $pengguna->notifications();
+
         return view('mahasiswa.notifikasi.index', [
-            'notifikasi' => auth()->user()->notifications()->paginate(15),
+            'notifikasi' => $daftar->orderByDesc('id')->paginate(15)
+                ->appends($hanyaBelum ? ['status' => 'belum-dibaca'] : []),
+            'hanyaBelum' => $hanyaBelum,
+            'jumlahBelum' => $pengguna->unreadNotifications()->count(),
         ]);
     }
 
-    // Klik notifikasi: tandai sudah dibaca, lalu buka halaman terkait
     public function buka(string $id)
     {
         $notif = auth()->user()->notifications()->findOrFail($id);
@@ -25,7 +31,7 @@ class NotifikasiController extends Controller
 
     public function bacaSemua()
     {
-        auth()->user()->unreadNotifications->markAsRead();
+        auth()->user()->unreadNotifications()->update(['read_at' => now()]);
 
         return back()->with('sukses', 'Semua notifikasi ditandai sudah dibaca.');
     }

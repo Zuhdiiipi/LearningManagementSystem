@@ -15,49 +15,60 @@
       'Kuis Dikerjakan' => 'fa-square-check',
     ];
 
-    $kartu = 'min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm';
-    $kepala = 'flex flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-5';
+    $kartu = 'min-w-0 scroll-mt-4 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm';
+    $kepala = 'flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3 sm:px-5';
     $judul = 'text-base font-bold text-[#173d6e]';
     $tabel = 'w-full min-w-[38rem] border-collapse text-left text-sm';
     $th = 'px-4 py-2.5 font-semibold';
     $td = 'px-4 py-3 align-top';
     $kosong = 'px-4 py-8 text-center text-slate-600';
-    $tombolHalaman = 'rounded-lg border border-slate-200 bg-white px-3 py-1.5
-                      text-sm font-semibold text-[#173d6e] hover:bg-[#dfeffe]';
+    $fokus = 'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#2b62a8]';
+    $tautan = "$fokus inline-flex min-h-10 items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold
+               text-[#173d6e] no-underline hover:bg-[#dfeffe]";
+    $log->fragment('laporan-log');
   @endphp
 
   <h1 class="mb-5 text-2xl font-bold tracking-tight text-[#173d6e] sm:text-3xl">
     Laporan Aktivitas
   </h1>
 
-  <dl class="mb-5 grid grid-cols-2 gap-3 xl:grid-cols-4">
-    @foreach ($statistik as $label => $nilai)
-      <div class="relative min-w-0 rounded-xl border border-[#acd6fb] bg-white p-3 shadow-sm
-                  min-[400px]:pl-14 sm:p-4 sm:pl-16">
-        <dt class="break-words text-sm font-medium leading-5 text-[#4d6a92]">
-          <span class="absolute top-3 left-3 hidden size-8 place-items-center rounded-lg bg-[#dfeffe]
-                       text-[#173d6e] min-[400px]:grid sm:top-4 sm:left-4 sm:size-9">
-            <i class="fa-solid {{ $ikonStatistik[$label] ?? 'fa-chart-simple' }}" aria-hidden="true"></i>
-          </span>
-          {{ $label }}
-        </dt>
-        <dd class="mt-1 break-words text-2xl font-bold tabular-nums text-[#173d6e]">
-          {{ number_format($nilai, 0, ',', '.') }}
-        </dd>
-      </div>
+  <nav aria-label="Bagian laporan"
+       class="mb-5 flex flex-wrap gap-1 rounded-xl border border-slate-200 bg-white p-1.5">
+    @foreach (['ringkasan' => 'Ringkasan', 'laporan-kelas' => 'Daftar Kelas', 'laporan-log' => 'Log Aktivitas', 'laporan-email' => 'Log Email'] as $id => $label)
+      <a href="#{{ $id }}" class="{{ $tautan }}">{{ $label }}</a>
     @endforeach
-  </dl>
+  </nav>
+
+  <section id="ringkasan" class="mb-5 scroll-mt-4" aria-labelledby="judul-ringkasan">
+    <h2 id="judul-ringkasan" class="mb-2 text-base font-bold text-[#173d6e]">Ringkasan LMS</h2>
+    <dl class="grid grid-cols-2 gap-3 xl:grid-cols-4">
+      @foreach ($statistik as $label => $nilai)
+        <div class="relative min-w-0 rounded-xl border border-slate-200 bg-white p-3 shadow-sm min-[400px]:pl-14 sm:p-4 sm:pl-16">
+          <dt class="break-words text-sm font-medium leading-5 text-[#4d6a92]">
+            <span class="absolute top-3 left-3 hidden size-8 place-items-center rounded-lg bg-[#dfeffe]
+                         text-[#173d6e] min-[400px]:grid sm:top-4 sm:left-4 sm:size-9">
+              <i class="fa-solid {{ $ikonStatistik[$label] ?? 'fa-chart-simple' }}" aria-hidden="true"></i>
+            </span>
+            {{ $label }}
+          </dt>
+          <dd class="mt-1 break-words text-2xl font-bold tabular-nums text-[#173d6e]">
+            {{ number_format($nilai, 0, ',', '.') }}
+          </dd>
+        </div>
+      @endforeach
+    </dl>
+  </section>
 
   <div class="space-y-4">
-    <section class="{{ $kartu }}" aria-labelledby="laporan-kelas">
+    <section id="laporan-kelas" class="{{ $kartu }}" aria-labelledby="judul-laporan-kelas">
       <div class="{{ $kepala }}">
-        <h2 id="laporan-kelas" class="{{ $judul }}">Daftar Kelas</h2>
+        <h2 id="judul-laporan-kelas" class="{{ $judul }}">Daftar Kelas</h2>
         <span class="text-sm text-slate-600">{{ number_format($kelas->count(), 0, ',', '.') }} kelas</span>
       </div>
 
-      <div class="overflow-x-auto" tabindex="0" role="region" aria-labelledby="laporan-kelas">
+      <div class="overflow-x-auto {{ $fokus }}" tabindex="0" role="region" aria-labelledby="judul-laporan-kelas">
         <table class="{{ $tabel }}">
-          <thead class="bg-[#dfeffe] text-[#173d6e]">
+          <thead class="bg-[#eff6ff] text-[#173d6e]">
             <tr>
               @foreach (['Mata Kuliah', 'Kelas', 'Dosen', 'Mahasiswa', 'Dibuat'] as $kolom)
                 <th scope="col" class="{{ $th }}">{{ $kolom }}</th>
@@ -85,15 +96,15 @@
       </div>
     </section>
 
-    <section class="{{ $kartu }}" aria-labelledby="laporan-log">
+    <section id="laporan-log" class="{{ $kartu }}" aria-labelledby="judul-laporan-log">
       <div class="{{ $kepala }}">
-        <h2 id="laporan-log" class="{{ $judul }}">Log Aktivitas Pengguna</h2>
+        <h2 id="judul-laporan-log" class="{{ $judul }}">Log Aktivitas Pengguna</h2>
         <span class="text-sm text-slate-600">{{ number_format($log->total(), 0, ',', '.') }} aktivitas</span>
       </div>
 
-      <div class="overflow-x-auto" tabindex="0" role="region" aria-labelledby="laporan-log">
+      <div class="overflow-x-auto {{ $fokus }}" tabindex="0" role="region" aria-labelledby="judul-laporan-log">
         <table class="{{ $tabel }}">
-          <thead class="bg-[#dfeffe] text-[#173d6e]">
+          <thead class="bg-[#eff6ff] text-[#173d6e]">
             <tr>
               @foreach (['Waktu', 'Pengguna', 'Peran', 'Aktivitas'] as $kolom)
                 <th scope="col" class="{{ $th }}">{{ $kolom }}</th>
@@ -130,35 +141,27 @@
 
       @if ($log->hasPages())
         <nav aria-label="Halaman log aktivitas"
-             class="flex flex-wrap items-center justify-center gap-3 border-t border-slate-100 px-4 py-3">
+             class="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 px-4 py-2.5">
           @if ($log->previousPageUrl())
-            <a href="{{ $log->previousPageUrl() }}" rel="prev" class="{{ $tombolHalaman }}">
-              Sebelumnya
-            </a>
+            <a href="{{ $log->previousPageUrl() }}" rel="prev" class="{{ $tautan }}">Sebelumnya</a>
           @endif
-
-          <span class="text-sm text-slate-600">
-            Halaman {{ $log->currentPage() }} dari {{ $log->lastPage() }}
-          </span>
-
+          <span class="text-sm text-slate-600">Halaman {{ $log->currentPage() }} dari {{ $log->lastPage() }}</span>
           @if ($log->nextPageUrl())
-            <a href="{{ $log->nextPageUrl() }}" rel="next" class="{{ $tombolHalaman }}">
-              Berikutnya
-            </a>
+            <a href="{{ $log->nextPageUrl() }}" rel="next" class="{{ $tautan }}">Berikutnya</a>
           @endif
         </nav>
       @endif
     </section>
 
-    <section class="{{ $kartu }}" aria-labelledby="laporan-email">
+    <section id="laporan-email" class="{{ $kartu }}" aria-labelledby="judul-laporan-email">
       <div class="{{ $kepala }}">
-        <h2 id="laporan-email" class="{{ $judul }}">Log Notifikasi Email</h2>
+        <h2 id="judul-laporan-email" class="{{ $judul }}">Log Notifikasi Email</h2>
         <span class="text-sm text-slate-600">{{ $email->count() }} catatan terbaru</span>
       </div>
 
-      <div class="overflow-x-auto" tabindex="0" role="region" aria-labelledby="laporan-email">
+      <div class="overflow-x-auto {{ $fokus }}" tabindex="0" role="region" aria-labelledby="judul-laporan-email">
         <table class="{{ $tabel }}">
-          <thead class="bg-[#dfeffe] text-[#173d6e]">
+          <thead class="bg-[#eff6ff] text-[#173d6e]">
             <tr>
               @foreach (['Waktu', 'Penerima', 'Jenis', 'Subjek', 'Status'] as $kolom)
                 <th scope="col" class="{{ $th }}">{{ $kolom }}</th>
@@ -179,9 +182,7 @@
                     'inline-flex rounded-full px-2.5 py-1 text-xs font-semibold',
                     'bg-emerald-50 text-emerald-800' => $e->status_pengiriman,
                     'bg-red-50 text-red-800' => ! $e->status_pengiriman,
-                  ])>
-                    {{ $e->status_pengiriman ? 'Terkirim' : 'Gagal' }}
-                  </span>
+                  ])>{{ $e->status_pengiriman ? 'Terkirim' : 'Gagal' }}</span>
                 </td>
               </tr>
             @empty
