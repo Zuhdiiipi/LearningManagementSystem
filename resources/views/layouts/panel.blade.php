@@ -71,10 +71,19 @@
 <body class="min-h-screen bg-[#f4f7fb] font-['Inter',sans-serif] text-slate-900 antialiased lg:pl-56">
   <header class="relative z-30 border-b border-slate-200 bg-white">
     <div class="mx-auto flex min-h-14 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:min-h-16 lg:px-8">
-      <a href="{{ route($dashboardPanel) }}" class="flex items-center gap-2 text-lg font-bold text-[#173d6e] lg:hidden">
-        <img src="{{ asset('images/logo.png') }}" class="size-8 object-contain" alt="">
-        LMS
-      </a>
+      <div class="flex items-center gap-2 lg:hidden">
+        <button type="button" data-panel-menu-toggle aria-label="Menu utama"
+                aria-controls="navigasi-panel" aria-expanded="false"
+                class="hidden size-11 shrink-0 rounded-lg border border-slate-200 bg-white
+                       text-[#173d6e] hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-[#2b62a8]">
+          <i class="fa-solid fa-bars" aria-hidden="true"></i>
+        </button>
+
+        <a href="{{ route($dashboardPanel) }}" class="flex items-center gap-1.5 text-lg font-bold text-[#173d6e]">
+          <img src="{{ asset('images/logo.png') }}" class="size-8 object-contain" alt="">
+          LMS
+        </a>
+      </div>
 
       <p class="hidden min-w-0 text-base font-bold lg:block">@yield('title', 'LMS')</p>
 
@@ -172,8 +181,8 @@
     </div>
   </header>
 
-  <aside class="border-b border-slate-200 bg-white lg:fixed lg:inset-y-0 lg:left-0
-                lg:w-56 lg:overflow-y-auto lg:border-r lg:border-b-0">
+  <aside id="navigasi-panel" class="border-b border-slate-200 bg-white lg:fixed lg:inset-y-0 lg:left-0
+                lg:block lg:w-56 lg:overflow-y-auto lg:border-r lg:border-b-0">
     <a href="{{ route($dashboardPanel) }}"
        class="hidden h-16 items-center gap-3 border-b border-slate-100 px-5 lg:flex">
       <img src="{{ asset('images/logo.png') }}" class="size-9 object-contain" alt="">
@@ -184,7 +193,7 @@
       </span>
     </a>
 
-    <nav aria-label="Navigasi utama" class="flex gap-1 overflow-x-auto px-3 py-2 lg:flex-col lg:py-5">
+    <nav aria-label="Navigasi utama" class="flex flex-col gap-1 px-3 py-2 lg:py-5">
       @foreach ($menuPanel as [$label, $namaRute, $pola, $ikon])
         @continue(! Route::has($namaRute))
         @php $menuAktifPanel = request()->routeIs($pola); @endphp
@@ -192,7 +201,7 @@
         <a href="{{ route($namaRute) }}"
            @if ($menuAktifPanel) aria-current="page" @endif
            @class([
-             'flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold whitespace-nowrap lg:gap-3 lg:py-2.5',
+             'flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold whitespace-nowrap lg:min-h-0 lg:gap-3 lg:py-2.5',
              'bg-[#e8f0fb] text-[#173d6e]' => $menuAktifPanel,
              'text-slate-600 hover:bg-slate-100 hover:text-slate-900' => ! $menuAktifPanel,
            ])>
@@ -250,7 +259,7 @@
                @class([
                  'shrink-0 rounded-lg px-3 py-2 text-sm font-semibold whitespace-nowrap',
                  'bg-[#e8f0fb] text-[#173d6e]' => $tabAktifPanel === $idTab,
-                 'text-slate-600 hover:bg-slate-100' => $tabAktifPanel !== $idTab,
+                 'text-slate-600 hover:bg-slate-100 hover:text-slate-900' => $tabAktifPanel !== $idTab,
                ])>
               {{ $labelTab }}
             </a>
@@ -263,7 +272,31 @@
   </main>
 
   <script>
+    const tombolMenuPanel = document.querySelector('[data-panel-menu-toggle]');
+    const navigasiPanel = document.getElementById('navigasi-panel');
+
+    const menuPanelTerbuka = () => tombolMenuPanel.getAttribute('aria-expanded') === 'true';
+    const aturMenuPanel = terbuka => {
+      navigasiPanel.classList.toggle('hidden', !terbuka);
+      tombolMenuPanel.setAttribute('aria-expanded', String(terbuka));
+    };
+
+    aturMenuPanel(false);
+    tombolMenuPanel.classList.remove('hidden');
+    tombolMenuPanel.addEventListener('click', () => aturMenuPanel(!menuPanelTerbuka()));
+
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && menuPanelTerbuka() && tombolMenuPanel.offsetWidth) {
+        aturMenuPanel(false);
+        tombolMenuPanel.focus();
+      }
+    });
+
     document.addEventListener('click', event => {
+      if (menuPanelTerbuka() && !tombolMenuPanel.contains(event.target) && !navigasiPanel.contains(event.target)) {
+        aturMenuPanel(false);
+      }
+
       document.querySelectorAll('[data-panel-dropdown][open], details.m-more[open]').forEach(menu => {
         if (!menu.contains(event.target)) {
           menu.open = false;

@@ -39,10 +39,33 @@
       </a>
 
       <a href="{{ route('register') }}"
-         class="{{ $fokus }} inline-flex min-h-11 shrink-0 items-center rounded-lg border
-                border-[#acd6fb] bg-[#dfeffe] px-4 text-sm font-bold transition-colors hover:bg-[#acd6fb]">
+         class="{{ $fokus }} hidden min-h-11 shrink-0 items-center rounded-lg border
+                border-[#acd6fb] bg-[#dfeffe] px-4 text-sm font-bold transition-colors hover:bg-[#acd6fb] sm:inline-flex">
         Daftar akun
       </a>
+
+      <details class="relative sm:hidden">
+        <summary class="{{ $fokus }} grid size-11 cursor-pointer list-none place-items-center rounded-lg border
+                        border-[#acd6fb] bg-[#dfeffe] hover:bg-[#acd6fb] [&::-webkit-details-marker]:hidden">
+          <i class="fa-solid fa-bars" aria-hidden="true"></i>
+          <span class="sr-only">Menu utama</span>
+        </summary>
+
+        <div class="absolute right-0 top-full z-20 mt-2 w-56 max-w-[calc(100vw-2rem)]
+                    rounded-xl border border-slate-200 bg-white p-2 text-sm font-semibold shadow-lg">
+          @foreach ($pilihanMasuk as $peran => [$label])
+            <a href="{{ route('login.form', ['role' => $peran]) }}"
+               class="{{ $fokus }} flex min-h-11 items-center rounded-lg px-3 hover:bg-[#dfeffe]">
+              Masuk sebagai {{ $label }}
+            </a>
+          @endforeach
+
+          <a href="{{ route('register') }}"
+             class="{{ $fokus }} flex min-h-11 items-center rounded-lg px-3 hover:bg-[#dfeffe]">
+            Daftar akun
+          </a>
+        </div>
+      </details>
     </nav>
   </header>
 
