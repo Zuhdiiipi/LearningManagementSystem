@@ -33,8 +33,13 @@ class PemberitahuanLms extends Notification
     {
         return (new MailMessage)
             ->subject($this->judul)
-            ->greeting('Halo, ' . $notifiable->name . '!')
-            ->line($this->pesan)
-            ->action('Buka di LMS', $this->url);
+            ->view([
+                'html' => 'emails.pemberitahuan-lms',
+                'text' => 'emails.pemberitahuan-lms-text',
+            ], [
+                'judul' => $this->judul,
+                'nama' => $notifiable->name,
+                'pesan' => $this->pesan,
+            ]);
     }
 }

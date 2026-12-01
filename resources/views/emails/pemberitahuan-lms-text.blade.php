@@ -1,0 +1,5 @@
+Halo, {!! $nama !!}!
+
+{!! $pesan !!}
+
+LMS
